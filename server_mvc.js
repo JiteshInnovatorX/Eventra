@@ -4,7 +4,9 @@ var cors = require("cors");
 let app = express();
 
 
-app.use(cors());
+app.use(cors(
+    {origin:"https://eventra-frontend-gl2nno40a-jitesh-c23a.vercel.app/",credentials:true}
+));
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
