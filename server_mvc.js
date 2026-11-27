@@ -1,15 +1,16 @@
+require('dotenv').config();//reading .env file
+
 var express = require("express");
 var cors = require("cors");
 
 let app = express();
-
 
 app.use(cors(
     {origin:"https://eventra-frontend-gl2nno40a-jitesh-c23a.vercel.app",credentials:true}
 ));
 
 app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.urlencoded({ extended: true })); //convert POST data to JSON object
 
 var userRouter = require("./routers/routerUser");
 var paymentRouter = require("./routers/routerPayment");
@@ -22,11 +23,6 @@ var {doMongooseConnection}=require("./config/mongooseConnect");
 
 var fileuploader=require("express-fileupload");
 app.use(fileuploader());
-
-
-app.use(express.urlencoded(true)); //convert POST data to JSON object
-
-require('dotenv').config();//reading .env file
 
 doMongooseConnection();
 
