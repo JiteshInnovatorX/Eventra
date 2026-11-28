@@ -1,11 +1,16 @@
 var mongoose = require("mongoose");
 
-let colDesign = {//js object defined, defined krta hai ki db 
-    //mein user ka document structure kaisa hoga
-    utype : {
+let colDesign = {
+    utype: {
         type: String,
-        required : true,
-        enum : ["citizen", "vendor"]
+        required: true,
+        enum: ["citizen", "vendor", "admin"]
+    },
+
+    name: {
+        type: String,
+        trim: true,
+        default: ""
     },
 
     emailid: {
@@ -22,6 +27,16 @@ let colDesign = {//js object defined, defined krta hai ki db
         required: true
     },
 
+    isEmailVerified: {
+        type: Boolean,
+        default: false
+    },
+
+    isActive: {
+        type: Boolean,
+        default: true
+    },
+
     dos: {
         type: Date,
         default: Date.now
@@ -31,23 +46,14 @@ let colDesign = {//js object defined, defined krta hai ki db
         type: String,
         default: "nopic.jpg"
     }
-
-}
-
+};
 
 let ver = {
     versionKey: false
 };
 
+let collectionObj = new mongoose.Schema(colDesign, ver);
 
-let collectionObj = new mongoose.Schema(colDesign, mongoose.ver);
+let UserColRef = mongoose.model("Users", collectionObj, "users");
 
-let UserColRef = mongoose.model("Users",collectionObj,"users"
-);
-
-//Users- Mongoose model da naam
-//collectionObj - data da structure / rules
-//users - MongoDB ch actual collection da naam 
-
-
-module.exports = UserColRef
+module.exports = UserColRef;

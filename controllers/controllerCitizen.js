@@ -1,53 +1,62 @@
 var CitizenColRef = require("../models/ModelCitizen");
 var readAadhaar = require("../config/readAadhaar");
 
-
-function doSave(req, resp)
-{
-    let doc = new CitizenColRef(req.body);
-    doc.save()
-    .then((res) =>
-    {
-        console.log(res);
-        resp.json({
-            status: true,
-            msg: "Citizen Record Saved Successfully"
-        });
-    })
-    .catch((err) =>
-    {console.log(err);
-        resp.json({status: false, msg: err.message});
-    });
+function resolveCitizenEmail(req) {
+    if (req.user && req.user.utype === "citizen") {
+        return req.user.emailid.toLowerCase().trim();
+    }
+    return String(req.body.emailid || "").toLowerCase().trim();
 }
 
-function doFind(req, resp)
-{
-    let eid = req.body.emailid;
+function doSave(req, resp) {
+    const emailid = resolveCitizenEmail(req);
+    if (!emailid) {
+        return resp.status(400).json({ status: false, msg: "Email ID is required" });
+    }
+
+    let doc = new CitizenColRef({
+        ...req.body,
+        emailid
+    });
+    doc.save()
+        .then((res) => {
+            console.log(res);
+            resp.json({
+                status: true,
+                msg: "Citizen Record Saved Successfully",
+                doc: res
+            });
+        })
+        .catch((err) => {
+            console.log(err);
+            resp.status(err.code === 11000 ? 409 : 500).json({ status: false, msg: err.message });
+        });
+}
+
+function doFind(req, resp) {
+    let eid = resolveCitizenEmail(req);
     console.log("Searching citizen email:", eid);
     CitizenColRef.findOne({
-        "emailid": eid
+        emailid: eid
     })
-    .then((result) =>
-    {console.log("Database result:", result);
-        if (result != null)
-        {
-            resp.json({status: true, doc: result});
-        }
-        else
-        {
-            resp.json({status: false, doc: "Record Not Found"});
-        }
-    })
-    .catch((err) =>
-    {
-        console.log(err);
-        resp.status(500).json({status: false, msg: err.message});
-    });
+        .then((result) => {
+            console.log("Database result:", result);
+            if (result != null) {
+                resp.json({ status: true, doc: result });
+            } else {
+                resp.json({ status: false, doc: "Record Not Found" });
+            }
+        })
+        .catch((err) => {
+            console.log(err);
+            resp.status(500).json({ status: false, msg: err.message });
+        });
 }
 
-function doUpdate(req, resp)
-{
-    CitizenColRef.findOneAndUpdate({"emailid": req.body.emailid},
+function doUpdate(req, resp) {
+    const emailid = resolveCitizenEmail(req);
+    CitizenColRef.findOneAndUpdate(
+        { emailid },
         {
             acardno: req.body.acardno,
             name: req.body.name,
@@ -60,20 +69,20 @@ function doUpdate(req, resp)
         {
             new: true
         }
-
     )
-    .then((res) => {
-        resp.send(res);
-    })
-    .catch((err) =>
-    {
-        resp.send(err.message);
-    });
+        .then((res) => {
+            resp.json({ status: true, msg: "Citizen Data Modified Successfully", doc: res });
+        })
+        .catch((err) => {
+            resp.status(500).json({ status: false, msg: err.message });
+        });
 }
-async function doReadPic(req, resp)
-{
-    try
-    {
+
+async function doReadPic(req, resp) {
+    try {
+        if (!req.files || !req.files.apic) {
+            return resp.status(400).json({ status: false, msg: "Aadhaar image file is required" });
+        }
         let file = req.files.apic;
         console.log("Aadhaar file received:", file.name);
         let result = await readAadhaar(
@@ -81,10 +90,8 @@ async function doReadPic(req, resp)
             file.mimetype
         );
         console.log("AI Data:", result);
-        resp.json({status: true,data: result});
-    }
-    catch(err)
-    {
+        resp.json({ status: true, data: result });
+    } catch (err) {
         console.log(err);
         resp.json({
             status: false,
@@ -93,4 +100,4 @@ async function doReadPic(req, resp)
     }
 }
 
-module.exports = {doSave,doFind,doUpdate, doReadPic};
+module.exports = { doSave, doFind, doUpdate, doReadPic };
