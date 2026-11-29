@@ -3,51 +3,56 @@ const React = require("react");
 const OtpEmail = require("../emails/OtpEmail");
 
 async function sendOtpEmail({ to, name, otp, utype }) {
-    const apiKey = process.env.RESEND_API_KEY;
+    const apiKey = process.env.BREVO_API_KEY;
+    const senderEmail = process.env.BREVO_SENDER_EMAIL;
+    const senderName = process.env.BREVO_SENDER_NAME || "Eventra";
 
-    if (!apiKey) {
-        throw new Error("RESEND_API_KEY is missing in server environment.");
+    if (!apiKey || !senderEmail) {
+        throw new Error("Brevo email configuration is missing.");
     }
 
-    const fromEmail =
-        process.env.RESEND_FROM_EMAIL || "onboarding@resend.dev";
-
-    // Load Resend and React Email renderer in CommonJS backend
-    const { Resend } = await import("resend");
     const { render } = await import("@react-email/render");
 
-    const resend = new Resend(apiKey);
-
-    const roleLabel = utype === "vendor" ? "Vendor" : "Citizen";
     const safeName = name ? String(name).trim() : "there";
+    const roleLabel = utype === "vendor" ? "Vendor" : "Citizen";
 
-    // Create the React Email component
     const emailElement = React.createElement(OtpEmail, {
         name: safeName,
         otp: String(otp),
         utype: roleLabel
     });
 
-    // Convert React Email component into HTML
     const html = await render(emailElement);
 
-    // Send email through Resend HTTPS API
-    const { data, error } = await resend.emails.send({
-        from: `Eventra <${fromEmail}>`,
-        to: [to],
-        subject: "Eventra Email Verification Code (OTP)",
-        html,
-        text: `Hello ${safeName}, your Eventra email verification OTP is ${otp}. It expires in 10 minutes. Do not share this code with anyone.`
+    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: {
+            "accept": "application/json",
+            "api-key": apiKey,
+            "content-type": "application/json"
+        },
+        body: JSON.stringify({
+            sender: {
+                name: senderName,
+                email: senderEmail
+            },
+            to: [{ email: to, name: safeName }],
+            subject: "Eventra Email Verification Code (OTP)",
+            htmlContent: html,
+            textContent: `Hello ${safeName}, your Eventra email verification OTP is ${otp}. It expires in 10 minutes. Do not share this code with anyone.`
+        })
     });
 
-    if (error) {
-        console.error("Resend email error:", error.message);
+    const result = await response.json();
+
+    if (!response.ok) {
+        console.error("Brevo email error:", result);
         throw new Error("Unable to send verification email. Please try again.");
     }
 
-    console.log("Eventra OTP email sent successfully:", data?.id);
+    console.log("Eventra OTP email sent successfully:", result.messageId);
 
-    return data;
+    return result;
 }
 
 module.exports = { sendOtpEmail };
