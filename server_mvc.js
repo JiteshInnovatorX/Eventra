@@ -49,6 +49,8 @@ var citizenRouter = require("./routers/routerCitizen");
 var eventRouter = require("./routers/routerEvent");
 var usersRouter = require("./routers/routerUsers");
 var adminRouter = require("./routers/routerAdmin");
+var favouriteRouter = require("./routers/routerFavourite");
+var ratingRouter = require("./routers/routerRating");
 
 var { doMongooseConnection } = require("./config/mongooseConnect");
 var { seedAdmin } = require("./config/seedAdmin");
@@ -66,6 +68,8 @@ app.use("/citizen", citizenRouter);
 app.use("/event", eventRouter);
 app.use("/users", usersRouter);
 app.use("/admin", adminRouter);
+app.use("/favourite", favouriteRouter);
+app.use("/rating", ratingRouter);
 
 const PORT = process.env.PORT || 2002;
 app.listen(PORT, function () {

@@ -14,7 +14,7 @@ async function readAadhaar(imageBuffer, mimeType)
         imageBuffer.toString("base64");
 
     let result = await ai.models.generateContent({
-        model: "gemini-3.8-flash",
+        model: "gemini-3.8",
 
         contents: [{text: prompt},
             {inlineData: {mimeType: mimeType,data: imageBase64}}
