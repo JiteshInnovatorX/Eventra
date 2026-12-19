@@ -1,12 +1,15 @@
+
+const mongoose = require("mongoose");
 const Rating = require("../models/ModelRating");
 const Vendor = require("../models/ModelVendor");
+const Favourite = require("../models/ModelFavourite");
 
 async function submitRating(req, res) {
     try {
         const { vendorId } = req.params;
         const stars = Number(req.body.stars);
-        const review = String(req.body.review || "").trim();
 
+        // Validate rating
         if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
             return res.status(400).json({
                 status: false,
@@ -14,33 +17,55 @@ async function submitRating(req, res) {
             });
         }
 
-        if (review.length > 500) {
+        // Validate vendor ID
+        if (!mongoose.Types.ObjectId.isValid(vendorId)) {
             return res.status(400).json({
                 status: false,
-                msg: "Review cannot exceed 500 characters"
+                msg: "Invalid vendor ID"
             });
         }
 
-        const vendor = await Vendor.findOne({
-            _id: vendorId,
-            status: "Approved",
-            isActive: { $ne: false }
-        });
+        // Diagnostic logs
+        console.log("Rating DB:", Vendor.db.name);
+        console.log("Vendor collection:", Vendor.collection.name);
+        console.log("Requested vendor ID:", vendorId);
+
+        // First find vendor using ID only
+        const vendor = await Vendor.findById(vendorId);
+
+        console.log("Vendor found:", vendor);
 
         if (!vendor) {
             return res.status(404).json({
                 status: false,
-                msg: "Vendor not found or unavailable"
+                msg: "Vendor ID does not exist in Vendor collection"
             });
         }
 
+        console.log("Vendor status:", vendor.status);
+        console.log("Vendor active:", vendor.isActive);
+
+        // Check vendor approval
+        if (
+            vendor.status !== "Approved" ||
+            vendor.isActive === false
+        ) {
+            return res.status(403).json({
+                status: false,
+                msg: "Vendor is not approved or is inactive",
+                vendorStatus: vendor.status,
+                isActive: vendor.isActive
+            });
+        }
+
+        // Save or update citizen rating
         const rating = await Rating.findOneAndUpdate(
             {
                 citizenId: req.user.id,
                 vendorId: vendor._id
             },
             {
-                $set: { stars, review },
+                $set: { stars },
                 $setOnInsert: {
                     citizenId: req.user.id,
                     vendorId: vendor._id
@@ -55,10 +80,13 @@ async function submitRating(req, res) {
 
         return res.json({
             status: true,
-            msg: "Your rating has been saved",
+            msg: "Rating saved successfully",
             rating
         });
+
     } catch (err) {
+        console.error("Rating error:", err);
+
         return res.status(500).json({
             status: false,
             msg: err.message
@@ -66,12 +94,25 @@ async function submitRating(req, res) {
     }
 }
 
+
+// Get vendor average rating
 async function getVendorRating(req, res) {
     try {
-        const vendorId = req.params.vendorId;
+        const { vendorId } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(vendorId)) {
+            return res.status(400).json({
+                status: false,
+                msg: "Invalid vendor ID"
+            });
+        }
 
         const result = await Rating.aggregate([
-            { $match: { vendorId: new (require("mongoose").Types.ObjectId)(vendorId) } },
+            {
+                $match: {
+                    vendorId: new mongoose.Types.ObjectId(vendorId)
+                }
+            },
             {
                 $group: {
                     _id: "$vendorId",
@@ -91,6 +132,7 @@ async function getVendorRating(req, res) {
             averageRating: Number(summary.averageRating.toFixed(1)),
             totalRatings: summary.totalRatings
         });
+
     } catch (err) {
         return res.status(500).json({
             status: false,
@@ -99,6 +141,8 @@ async function getVendorRating(req, res) {
     }
 }
 
+
+// Get logged-in citizen's rating
 async function getMyRating(req, res) {
     try {
         const rating = await Rating.findOne({
@@ -110,6 +154,7 @@ async function getMyRating(req, res) {
             status: true,
             rating
         });
+
     } catch (err) {
         return res.status(500).json({
             status: false,
@@ -118,16 +163,23 @@ async function getMyRating(req, res) {
     }
 }
 
+
+// Get vendor dashboard statistics
 async function getMyVendorStats(req, res) {
     try {
         const vendor = req.vendor;
 
         const [favouriteCount, result] = await Promise.all([
-            require("../models/ModelFavourite").countDocuments({
+            Favourite.countDocuments({
                 vendorId: vendor._id
             }),
+
             Rating.aggregate([
-                { $match: { vendorId: vendor._id } },
+                {
+                    $match: {
+                        vendorId: vendor._id
+                    }
+                },
                 {
                     $group: {
                         _id: "$vendorId",
@@ -149,6 +201,7 @@ async function getMyVendorStats(req, res) {
             averageRating: Number(summary.averageRating.toFixed(1)),
             totalRatings: summary.totalRatings
         });
+
     } catch (err) {
         return res.status(500).json({
             status: false,
@@ -156,6 +209,7 @@ async function getMyVendorStats(req, res) {
         });
     }
 }
+
 
 module.exports = {
     submitRating,

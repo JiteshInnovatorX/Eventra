@@ -13,6 +13,68 @@ async function uploadVendorFile(fileObj) {
     return picUrlResult.secure_url || picUrlResult.url;
 }
 
+async function doUpdateBusinessDetails(req, resp) {
+    try {
+        const emailid = req.user.emailid.toLowerCase().trim();
+        const { city, area } = req.body;
+        const selectedCategories = parseCategories(req.body.selectedCategories);
+
+        if (!city || !String(city).trim()) {
+            return resp.status(400).json({
+                status: false,
+                msg: "City is required"
+            });
+        }
+
+        if (!Array.isArray(selectedCategories) || selectedCategories.length === 0) {
+            return resp.status(400).json({
+                status: false,
+                msg: "Select at least one business category"
+            });
+        }
+
+        const updated = await VendorColRef.findOneAndUpdate(
+            {
+                emailid,
+                status: "Approved",
+                isActive: { $ne: false }
+            },
+            {
+                $set: {
+                    city: String(city).trim(),
+                    area: String(area || "").trim(),
+                    selectedCategories
+                }
+            },
+            {
+                returnDocument: "after",
+                runValidators: true
+            }
+        );
+
+        if (!updated) {
+            return resp.status(404).json({
+                status: false,
+                msg: "Approved vendor profile not found"
+            });
+        }
+
+        return resp.json({
+            status: true,
+            msg: "Business details updated successfully",
+            doc: updated
+        });
+
+    } catch (err) {
+        console.error("Business details update error:", err);
+
+        return resp.status(500).json({
+            status: false,
+            msg: err.message
+        });
+    }
+}
+
 function parseCategories(rawCategories) {
     if (Array.isArray(rawCategories)) {
         return rawCategories;
@@ -211,4 +273,4 @@ async function doUpdate(req, resp) {
     }
 }
 
-module.exports = { doSignup, doFind, doUpdate };
+module.exports = { doSignup, doFind, doUpdate,  doUpdateBusinessDetails };

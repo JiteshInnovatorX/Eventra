@@ -64,6 +64,9 @@ function requireRole(...allowedRoles) {
             });
         }
 
+        console.log("Authenticated email:", req.user.emailid);
+        console.log("Authenticated role:", req.user.utype);
+
         if (!allowedRoles.includes(req.user.utype)) {
             return resp.status(403).json({
                 status: false,
