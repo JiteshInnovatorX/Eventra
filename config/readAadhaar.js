@@ -1,33 +1,52 @@
+
 var ai = require("./configGemini");
 
-async function readAadhaar(imageBuffer, mimeType)
-{
-    let prompt =
-        "Read the text from this Aadhaar card image. " +
-        "Extract the information and return STRICTLY valid JSON. " +
-        "Do not add markdown or any explanation. " +
-        "Use exactly these keys: " +
-        "aadhaar_number, name, dob, gender, address, city. " +
-        "If any value is not visible or cannot be determined, return an empty string for that field.";
+async function readAadhaar(imageBuffer, mimeType) {
+    const prompt =
+        "Extract the visible information from this Aadhaar card image. " +
+        "Do not guess or infer missing information. " +
+        "If a value is not clearly visible, return an empty string.";
 
-    let imageBase64 =
-        imageBuffer.toString("base64");
+    const imageBase64 = imageBuffer.toString("base64");
 
-    let result = await ai.models.generateContent({
-        model: "gemini-3.8",
+    const result = await ai.models.generateContent({
+        model: "gemini-3.8-flash",
 
-        contents: [{text: prompt},
-            {inlineData: {mimeType: mimeType,data: imageBase64}}
-        ]
+        contents: [
+            { text: prompt },
+            {
+                inlineData: {
+                    mimeType: mimeType,
+                    data: imageBase64
+                }
+            }
+        ],
+
+        config: {
+            responseMimeType: "application/json",
+            responseSchema: {
+                type: "OBJECT",
+                properties: {
+                    aadhaar_number: { type: "STRING" },
+                    name: { type: "STRING" },
+                    dob: { type: "STRING" },
+                    gender: { type: "STRING" },
+                    address: { type: "STRING" },
+                    city: { type: "STRING" }
+                },
+                required: [
+                    "aadhaar_number",
+                    "name",
+                    "dob",
+                    "gender",
+                    "address",
+                    "city"
+                ]
+            }
+        }
     });
 
-    console.log("Gemini Response:");
-    console.log(result.text);
-
-    let cleaned =result.text.replace(/```json|```/g, "").trim();
-
-    let jsonData =
-        JSON.parse(cleaned);
+    const jsonData = JSON.parse(result.text);
 
     return jsonData;
 }
